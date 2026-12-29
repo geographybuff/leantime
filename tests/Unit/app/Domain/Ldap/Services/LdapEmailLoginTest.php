@@ -47,6 +47,8 @@ namespace Unit\app\Domain\Ldap\Services {
             'twin2' => 'shared@example.com',
             'grace' => 'grace@example.com',
             'alan' => ['alan@example.com', 'turing@example.com'],
+            'lin@internal.example' => 'lin@example.com',
+            'lin' => 'other.lin@example.com',
         ];
 
         // Everybody else is directly below the configured DN.
@@ -186,6 +188,15 @@ namespace Unit\app\Domain\Ldap\Services {
 
             $this->assertTrue($ldap->bind('grace@example.com', 'grace-password'));
             $this->assertSame('grace@example.com', $ldap->getSingleUser('grace@example.com')['user']);
+        }
+
+        public function test_a_username_that_contains_an_at_sign_is_not_shortened(): void
+        {
+            $ldap = $this->ldap();
+
+            $this->assertTrue($ldap->bind('lin@example.com', 'lin@internal.example-password'));
+            $this->assertSame('lin@example.com', $ldap->getEmail('lin@example.com'));
+            $this->assertSame('lin@example.com', $ldap->getSingleUser('lin@example.com')['user']);
         }
 
         public function test_every_email_address_of_an_entry_signs_in_to_the_same_account(): void
