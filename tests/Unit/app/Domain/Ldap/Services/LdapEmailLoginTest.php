@@ -23,7 +23,7 @@ namespace Leantime\Domain\Ldap\Services {
 
     function ldap_get_entries($connection, array $result): array
     {
-        return ['count' => count($result)] + $result;
+        return ['count' => count($result['entries'])] + $result['entries'];
     }
 }
 
@@ -47,6 +47,7 @@ namespace Unit\app\Domain\Ldap\Services {
             'twin2' => 'shared@example.com',
             'grace' => 'grace@example.com',
             'alan' => ['alan@example.com', 'turing@example.com'],
+            'lin@internal.example' => 'lin@example.com',
         ];
 
         // Everybody else is directly below the configured DN.
@@ -120,7 +121,8 @@ namespace Unit\app\Domain\Ldap\Services {
                 }
             }
 
-            return $entries;
+            // A search that finds nobody is still a result, not false.
+            return ['entries' => $entries];
         }
 
         private function ldap(): Ldap
@@ -186,6 +188,16 @@ namespace Unit\app\Domain\Ldap\Services {
 
             $this->assertTrue($ldap->bind('grace@example.com', 'grace-password'));
             $this->assertSame('grace@example.com', $ldap->getSingleUser('grace@example.com')['user']);
+        }
+
+        public function test_the_email_address_signs_in_an_entry_whose_username_contains_an_at_sign(): void
+        {
+            $ldap = $this->ldap();
+
+            $this->assertFalse($ldap->bind('lin@example.com', 'wrong'));
+            $this->assertTrue($ldap->bind('lin@example.com', 'lin@internal.example-password'));
+            $this->assertSame('lin@example.com', $ldap->getEmail('lin@example.com'));
+            $this->assertSame('lin@example.com', $ldap->getSingleUser('lin@example.com')['user']);
         }
 
         public function test_every_email_address_of_an_entry_signs_in_to_the_same_account(): void

@@ -269,20 +269,21 @@ class Ldap
 
     public function getEmail(string $username): string
     {
-        return $this->emailAddresses($username)[0] ?? '';
+        return $this->emailAddresses($this->directoryUsername($username))[0] ?? '';
     }
 
     /**
+     * @param  string  $directoryUsername  The username as the directory has it. It can contain an @.
      * @return array<int, string> All email addresses of the entry. Leantime uses the first one for the account.
      */
-    private function emailAddresses(string $username): array
+    private function emailAddresses(string $directoryUsername): array
     {
         if (! $this->ldapConnection) {
             Log::error('LDAP: No connection established');
 
             return [];
         }
-        $filter = '('.$this->ldapKeys->username.'='.ldap_escape($this->directoryUsername($username), '', LDAP_ESCAPE_FILTER).')';
+        $filter = '('.$this->ldapKeys->username.'='.ldap_escape($directoryUsername, '', LDAP_ESCAPE_FILTER).')';
 
         $attr = [$this->ldapKeys->groups, $this->ldapKeys->firstname, $this->ldapKeys->lastname, $this->ldapKeys->email];
 
