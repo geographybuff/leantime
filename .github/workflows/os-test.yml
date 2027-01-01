@@ -1,0 +1,41 @@
+name: LDAP sign-in tests, with and without the change
+
+on:
+  push:
+    branches: [ "os-test/ldap-email-username" ]
+
+permissions:
+  contents: read
+
+jobs:
+  ldap:
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [ "with the change", "without the change", "with the change, on the newest master" ]
+    name: ${{ matrix.code }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: redis, gd, ldap, mbstring, pdo_mysql, zip, bcmath, exif, pcntl
+      - name: Merge the newest master of the project
+        if: matrix.code == 'with the change, on the newest master'
+        run: |
+          git config user.name test && git config user.email test@example.com
+          git fetch --unshallow origin
+          git fetch https://github.com/Leantime/leantime.git master
+          git merge --no-edit FETCH_HEAD
+          git log --oneline -3
+      - run: composer install --no-interaction --no-progress
+      - name: Put the service back to how it was, keep the new test
+        if: matrix.code == 'without the change'
+        run: git checkout cacf5f2ac622834d0a5762426d6b69dd933a8737 -- app/Domain/Ldap/Services/Ldap.php
+      - run: php vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php --testdox tests/Unit/app/Domain/Ldap/Services/LdapEmailLoginTest.php
+      - name: Code style and static analysis of the merged code
+        if: matrix.code == 'with the change, on the newest master'
+        run: vendor/bin/pint --test app/Domain/Ldap app/Domain/Auth tests/Unit/app/Domain/Ldap tests/Unit/app/Domain/Auth && make phpstan
